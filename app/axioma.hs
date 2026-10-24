@@ -6,11 +6,11 @@
 module Main where
 
 import Circuit.Axioma.Test (approx, check)
-import Circuit.Bimonoid (Copy (..), CopyDiscard, Dagger (..), Discard (..), Merge (..), MergeZero, Zero (..), transpose)
+import Circuit.Bimonoid (Copy (..), CopyDiscard, Dagger (..), Discard (..), Merge (..), MergeZero, Zero (..), dagger)
 import Circuit.Category (Category (..), K (..), id, (.), (.>))
 import Circuit.Chu (ChuObject (..))
 import Circuit.Chu qualified as Chu
-import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Lolli (..), WhyNotIntro (..), distL, distR, mix)
+import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Lolli (..), WhyNotIntro (..), affineDistL, affineDistR, mix)
 import Circuit.Machine (Poles (..), unclose)
 import Circuit.Net (SMC)
 import Circuit.Net qualified as Net
@@ -18,9 +18,8 @@ import Circuit.Poly (Dir, Eval (..), Mono, lens)
 import Circuit.Prob (Prob (..), embed, fromWeighted, mass, orP, parFG, parGF, score, traceE, traceEN)
 import Circuit.Rel (FinObj (..))
 import Circuit.Syntax (Syntax (Lift), bind, run)
-import Circuit.Tensor (Action (..), SemiTensor (..), Tensor, Unital (..), superpose)
-import Circuit.Trace (Trace)
-import Circuit.Traced (Assoc (..), Slide (..), Strength (..), Yank (..))
+import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor, Unital (..), superpose)
+import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Kind (Type)
 import Data.List (foldl', isInfixOf, permutations, sort, uncons)
@@ -58,21 +57,21 @@ instance SemiTensor (Chu.ChuOTensor r) (ForwardChu r) where
 
 instance Tensor (Chu.ChuOTensor r) (ForwardChu r)
 
-instance Action (Chu.ChuOTensor r) (ForwardChu r) where
+instance Symmetric (Chu.ChuOTensor r) (ForwardChu r) where
   braid = ForwardChu (\(a, b) -> (b, a))
 
 instance Assoc (Chu.ChuOTensor r) (ForwardChu r) where
   assoc = ForwardChu (\((x, y), z) -> (x, (y, z)))
   assoc' = ForwardChu (\(x, (y, z)) -> ((x, y), z))
 
-instance Slide (Chu.ChuOTensor r) (ForwardChu r) where
-  slide = ForwardChu (\(a, (b, c)) -> (b, (a, c)))
+instance OuterSwap (Chu.ChuOTensor r) (ForwardChu r) where
+  outerSwap = ForwardChu (\(a, (b, c)) -> (b, (a, c)))
 
 instance Strength (Chu.ChuOTensor r) (ForwardChu r) where
   strength (ForwardChu f) = ForwardChu (\(a, b) -> (a, f b))
 
-instance Yank (Chu.ChuOTensor r) (ForwardChu r) where
-  yank (ForwardChu f) = ForwardChu (\x -> let (y, z) = f (y, x) in z)
+instance Trace (Chu.ChuOTensor r) (ForwardChu r) where
+  trace (ForwardChu f) = ForwardChu (\x -> let (y, z) = f (y, x) in z)
 
 -- | Extract the forward map from an 'OChu' morphism.
 --
@@ -1303,23 +1302,23 @@ main = do
               domainMat = Chu.deliveryMatrix domainAgents (map chuTo posts) :: [[Bool]]
               forwardOnlyMat = Chu.deliveryMatrix domainAgents (map (prefixTo . chuTo) posts) :: [[Bool]]
            in domainMat /= forwardOnlyMat,
-        -- Coherence: Trace/Dagger transpose and Chu negation on embedded Poles
-        check "copycat witness is fixed by Chu negation and Dagger transpose" $
+        -- Coherence: Trace/Dagger and Chu negation on embedded Poles
+        check "copycat witness is fixed by Chu negation and dagger" $
           let e :: Poles () (->) () ()
               e = unclose id
               chu = Chu.pointedObj (Chu.polesAsChu e)
               chuNeg = Chu.negateChu chu
               d = Dagger id id :: Dagger (->) () ()
            in Chu.chuPair chu (init e, emit e) () == Chu.chuPair chuNeg (emit e, init e) ()
-                && (let Dagger f g = transpose d in f () == () && g () == ()),
-        check "constant self-map witness is fixed by Chu negation and Dagger transpose" $
+                && (let Dagger f g = dagger d in f () == () && g () == ()),
+        check "constant self-map witness is fixed by Chu negation and dagger" $
           let e :: Poles () (->) Int Int
               e = Poles (const ()) (const ()) (const 42)
               chu = Chu.pointedObj (Chu.polesAsChu e)
               chuNeg = Chu.negateChu chu
               d = Dagger (const 42) (const 42) :: Dagger (->) Int Int
            in Chu.chuPair chu (init e, emit e) 0 == Chu.chuPair chuNeg (emit e, init e) 0
-                && (let Dagger f g = transpose d in f 0 == 42 && g 0 == 42),
+                && (let Dagger f g = dagger d in f 0 == 42 && g 0 == 42),
         -- Object-indexed Chu category (OChu) constrained combinators
         check "OChu left unitor round-trips on ChuTwo" $
           let u :: Chu.OChu Bool (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo) Chu.ChuTwo
@@ -1386,13 +1385,13 @@ main = do
                   (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo))
               a = assoc
            in eqAssocMorphism (ochuToChuMorphism a) Chu.assocChu,
-        check "SepChu slide agrees with assoc . tensor braid id . assoc' on ChuTwo" $
+        check "SepChu outerSwap agrees with assoc . tensor braid id . assoc' on ChuTwo" $
           let sl ::
                 Chu.OChu
                   Bool
                   (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo))
                   (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo))
-              sl = slide
+              sl = outerSwap
               derived =
                 assoc
                   . Chu.parOChu Chu.swapOChu id
@@ -1543,7 +1542,7 @@ main = do
         check "Exponential (->) !A is A" $
           derelict @(,) @(->) (7 :: Int) == 7
             && copyE @(,) @(->) (7 :: Int) == (7, 7)
-            && discardE @(,) @(->) (7 :: Int) == (),
+            && weaken @(,) @(->) (7 :: Int) == (),
         check "Exponential (->) ?A is the free list monoid" $
           introduce @(,) @(->) (7 :: Int) == [7]
             && introduce @(,) @(->) (7 :: Int) ++ introduce @(,) @(->) (8 :: Int) == [7, 8],
@@ -1692,7 +1691,7 @@ main = do
               m2 = Chu.copyBangChu
            in all (\a -> Chu.chuForward m1 a == Chu.chuForward m2 a) chuTwoPos
                 && all (\n -> all (\a -> Chu.chuBackward m1 n a == Chu.chuBackward m2 n a) chuTwoPos) tensNegs,
-        check "OChu discardE agrees with discardBangChu on !ChuTwo" $
+        check "OChu weaken agrees with discardBangChu on !ChuTwo" $
           let viaClass :: Chu.OChu Bool (Chu.ChuOBang Bool Chu.ChuTwo) (Chu.ChuOUnit Bool)
               viaClass = Chu.discardEOChu
               m1 = ochuToChuMorphism viaClass
@@ -1715,7 +1714,7 @@ main = do
               m2 = Chu.discardBangChu
            in all (\a -> Chu.chuForward m1 a == Chu.chuForward m2 a) chuTwoPos
                 && all (\k -> all (\a -> Chu.chuBackward m1 k a == Chu.chuBackward m2 k a) chuTwoPos) [True, False],
-        check "OChu plusT agrees with mergeBangChu on !ChuAny" $
+        check "OChu mergeT agrees with mergeBangChu on !ChuAny" $
           let viaClass :: Chu.OChu Bool (Chu.ChuOTensor Bool (Chu.ChuOBang Bool Chu.ChuAny) (Chu.ChuOBang Bool Chu.ChuAny)) (Chu.ChuOBang Bool Chu.ChuAny)
               viaClass = Chu.plusTOChu
               m1 = ochuToChuMorphism viaClass

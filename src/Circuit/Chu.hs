@@ -176,8 +176,8 @@ import Circuit.Bimonoid (CopyT (..), DiscardT (..), MergeT (..), ZeroT (..))
 import Circuit.Category (Category (..))
 import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Lolli (..), Par (..), WhyNotIntro (..), WhyNotMonoid (..))
 import Circuit.Machine (Poles (..), close)
-import Circuit.Tensor (Action (..), Tensor, Unit)
-import Circuit.Traced (Assoc (..), Slide (..))
+import Circuit.Tensor (Symmetric (..), Tensor, Unit)
+import Circuit.Traced (Assoc (..), OuterSwap (..))
 import Data.Kind (Type)
 import Data.Monoid (Any (..))
 import Data.Proxy (Proxy (..))
@@ -249,7 +249,7 @@ data PointedChuObj t r arr a b = PointedChuObj
 -- Involution is definitional for a symmetric braiding:
 -- @braid . braid = id@.
 negateChu ::
-  (Action t arr) =>
+  (Symmetric t arr) =>
   ChuObj t r arr a b ->
   ChuObj t r arr b a
 negateChu (ChuObj e) = ChuObj (e . braid)
@@ -758,9 +758,9 @@ assocChuInv =
     )
 {-# INLINE assocChuInv #-}
 
--- | Slide @A ⊗ (B ⊗ C) → B ⊗ (A ⊗ C)@ over @Set@.
+-- | OuterSwap @A ⊗ (B ⊗ C) → B ⊗ (A ⊗ C)@ over @Set@.
 --
--- This is the Channel 'slide', derived as @assoc . tensor braid id . assoc'@
+-- This is the Channel 'outerSwap', derived as @assoc . tensor braid id . assoc'@
 -- and written directly so the instance does not have to manufacture
 -- intermediate object constraints.
 slideChu ::
@@ -782,7 +782,7 @@ slideChu =
     )
 {-# INLINE slideChu #-}
 
--- | Slide specialised to the object-level Chu tensor.
+-- | OuterSwap specialised to the object-level Chu tensor.
 slideChu' ::
   forall r (a :: Type) (b :: Type) (c :: Type).
   (Eq r) =>
@@ -1213,16 +1213,16 @@ swapOChu = OChu (Chu (swapChu @r @a @b))
 
 -- | Monoidal structure on the object-level Chu tensor.
 --
--- 'assoc' / 'assoc'' / 'slide' are the Set-level maps 'assocChu',
+-- 'assoc' / 'assoc'' / 'outerSwap' are the Set-level maps 'assocChu',
 -- 'assocChuInv', and 'slideChu'.  The pentagon is checked on 'ChuTwo'
 -- by finite enumeration in @circuits-axioma@.
 instance (Eq r) => Assoc (ChuOTensor r) (OChu r) where
   assoc = OChu (Chu assocChu)
   assoc' = OChu (Chu assocChuInv)
 
-instance (Eq r) => Slide (ChuOTensor r) (OChu r) where
-  slide :: forall (a :: Type) (b :: Type) (c :: Type). OChu r (ChuOTensor r a (ChuOTensor r b c)) (ChuOTensor r b (ChuOTensor r a c))
-  slide = OChu (Chu (slideChu' @r @a @b @c))
+instance (Eq r) => OuterSwap (ChuOTensor r) (OChu r) where
+  outerSwap :: forall (a :: Type) (b :: Type) (c :: Type). OChu r (ChuOTensor r a (ChuOTensor r b c)) (ChuOTensor r b (ChuOTensor r a c))
+  outerSwap = OChu (Chu (slideChu' @r @a @b @c))
 
 -- | Double-negation unit @A → A⊥⊥@.
 --
