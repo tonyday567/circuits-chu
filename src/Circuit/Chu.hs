@@ -175,7 +175,7 @@ where
 import Circuit.Bimonoid (CopyT (..), DiscardT (..), MergeT (..), ZeroT (..))
 import Circuit.Category (Category (..))
 import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Lolli (..), Par (..), WhyNotIntro (..), WhyNotMonoid (..))
-import Circuit.Machine (Poles (..), close)
+import Circuit.Body (Poles (..), close)
 import Circuit.Tensor (Symmetric (..), Tensor, Unit)
 import Circuit.Traced (Assoc (..), OuterSwap (..))
 import Data.Kind (Type)

@@ -11,7 +11,7 @@ import Circuit.Category (Category (..), K (..), id, (.), (.>))
 import Circuit.Chu (ChuObject (..))
 import Circuit.Chu qualified as Chu
 import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Lolli (..), WhyNotIntro (..), affineDistL, affineDistR, mix)
-import Circuit.Machine (Poles (..), unclose)
+import Circuit.Body (Poles (..), unclose)
 import Circuit.Net (SMC)
 import Circuit.Net qualified as Net
 import Circuit.Poly (Dir, Eval (..), Mono, lens)
