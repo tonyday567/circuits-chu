@@ -90,7 +90,7 @@ module Circuit.Chu
     assocChuInv,
     slideChu,
 
-    -- * Embedding from 'Circuit.Machine'
+    -- * Embedding from 'Circuit.Channel'
     polesAsChu,
     lawfulDimap,
 
@@ -175,7 +175,7 @@ where
 import Circuit.Bimonoid (CopyT (..), DiscardT (..), MergeT (..), ZeroT (..))
 import Circuit.Category (Category (..))
 import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Lolli (..), Par (..), WhyNotIntro (..), WhyNotMonoid (..))
-import Circuit.Body (Poles (..), close)
+import Circuit.Channel (Poles (..), close)
 import Circuit.Tensor (Symmetric (..), Tensor, Unit)
 import Circuit.Traced (Assoc (..), OuterSwap (..))
 import Data.Kind (Type)
@@ -1934,7 +1934,7 @@ zeroTOChu =
 {-# INLINE zeroTOChu #-}
 
 -- ---------------------------------------------------------------------------
--- Embedding from 'Circuit.Machine'
+-- Embedding from 'Circuit.Channel'
 -- ---------------------------------------------------------------------------
 
 -- | Embed a symmetric unit-channel pole into a pointed Chu object.
@@ -1953,7 +1953,7 @@ polesAsChu e = PointedChuObj (ChuObj (\(w, r) -> close (Poles w w r))) (init e) 
 
 -- | Apply a Chu endomorphism to a symmetric unit-channel pole.
 --
--- This is the lawful counterpart to the free 'Circuit.Machine.iomap': the
+-- This is the lawful counterpart to the free 'Circuit.Channel.iomap': the
 -- forward and backward maps are an adjoint pair by construction of
 -- 'ChuMorphism'.  The Chu law is discharged by the type, not just tested.
 lawfulDimap ::
