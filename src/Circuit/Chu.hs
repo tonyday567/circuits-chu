@@ -30,7 +30,6 @@ module Circuit.Chu
 
     -- * Chu objects and morphisms
     ChuObj (..),
-    PointedChuObj (..),
     ChuMorphism (..),
     Chu (..),
     ChuPosType,
@@ -89,10 +88,6 @@ module Circuit.Chu
     assocChu,
     assocChuInv,
     slideChu,
-
-    -- * Embedding from 'Circuit.Channel'
-    polesAsChu,
-    lawfulDimap,
 
     -- * Object-indexed Chu category (SepChu / OChu)
     ChuObject (..),
@@ -174,7 +169,6 @@ where
 
 import Circuit.Bimonoid (CopyT (..), DiscardT (..), MergeT (..), ZeroT (..))
 import Circuit.Category (Category (..))
-import Circuit.Channel (Poles (..), close)
 import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Hom (..), Par (..), WhyNotIntro (..), WhyNotMonoid (..))
 import Circuit.Tensor (Symmetric (..), Tensor, Unit)
 import Circuit.Traced (Assoc (..), OuterSwap (..))
@@ -229,19 +223,6 @@ instance ChuSemiring Integer where
 newtype ChuObj t r arr a b = ChuObj
   { -- | Pairing into the dualising object.
     chuPair :: arr (t a b) r
-  }
-
--- | A pointed Chu object: a 'ChuObj' together with a chosen point pair.
---
--- This is the separate wrapper used by 'polesAsChu' to retain the positive
--- and negative points that witness a self-dual channel.
-data PointedChuObj t r arr a b = PointedChuObj
-  { -- | Underlying Chu object.
-    pointedObj :: ChuObj t r arr a b,
-    -- | Positive point.
-    pointedPos :: a,
-    -- | Negative point.
-    pointedNeg :: b
   }
 
 -- | Negation swaps the carriers via the symmetric braiding.
@@ -1932,33 +1913,3 @@ zeroTOChu =
         )
     )
 {-# INLINE zeroTOChu #-}
-
--- ---------------------------------------------------------------------------
--- Embedding from 'Circuit.Channel'
--- ---------------------------------------------------------------------------
-
--- | Embed a symmetric unit-channel pole into a pointed Chu object.
---
--- A self-dual channel @Poles () arr a a@ has init and commit legs
--- @arr a ()@ and emit leg @arr () a@.  Composition of the init leg with the
--- emit leg is the pairing @(arr a (), arr () a) → arr a a@, so the embedding
--- is direct.  The point pair @(init e, emit e)@ is retained as the chosen
--- point of the pointed object.
-polesAsChu ::
-  (Category arr) =>
-  Poles () arr a a ->
-  PointedChuObj (,) (arr a a) (->) (arr a ()) (arr () a)
-polesAsChu e = PointedChuObj (ChuObj (\(w, r) -> close (Poles w w r))) (init e) (emit e)
-{-# INLINE polesAsChu #-}
-
--- | Apply a Chu endomorphism to a symmetric unit-channel pole.
---
--- This is the lawful counterpart to the free 'Circuit.Channel.iomap': the
--- forward and backward maps are an adjoint pair by construction of
--- 'ChuMorphism'.  The Chu law is discharged by the type, not just tested.
-lawfulDimap ::
-  ChuMorphism (,) (arr a a) (->) (arr a ()) (arr () a) (arr a ()) (arr () a) ->
-  Poles () arr a a ->
-  Poles () arr a a
-lawfulDimap (ChuMorphism f g) e = Poles (f (init e)) (f (commit e)) (g (emit e))
-{-# INLINE lawfulDimap #-}

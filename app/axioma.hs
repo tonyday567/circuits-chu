@@ -6,9 +6,8 @@
 module Main where
 
 import Circuit.Axioma.Test (approx, runCheck)
-import Circuit.Bimonoid (Copy (..), CopyDiscard, Dagger (..), Discard (..), Merge (..), MergeZero, Zero (..), dagger)
+import Circuit.Bimonoid (Copy (..), CopyDiscard, Discard (..), Merge (..), MergeZero, Zero (..))
 import Circuit.Category (Category (..), K (..), id, (.), (.>))
-import Circuit.Channel (Poles (..), unclose)
 import Circuit.Chu (ChuObject (..))
 import Circuit.Chu qualified as Chu
 import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Hom (..), WhyNotIntro (..), affineDistL, affineDistR, mix)
@@ -1302,23 +1301,6 @@ main = do
               domainMat = Chu.deliveryMatrix domainAgents (map chuTo posts) :: [[Bool]]
               forwardOnlyMat = Chu.deliveryMatrix domainAgents (map (prefixTo . chuTo) posts) :: [[Bool]]
            in domainMat /= forwardOnlyMat,
-        -- Coherence: Trace/Dagger and Chu negation on embedded Poles
-        runCheck "copycat witness is fixed by Chu negation and dagger" $
-          let e :: Poles () (->) () ()
-              e = unclose id
-              chu = Chu.pointedObj (Chu.polesAsChu e)
-              chuNeg = Chu.negateChu chu
-              d = Dagger id id :: Dagger (->) () ()
-           in Chu.chuPair chu (init e, emit e) () == Chu.chuPair chuNeg (emit e, init e) ()
-                && (let Dagger f g = dagger d in f () == () && g () == ()),
-        runCheck "constant self-map witness is fixed by Chu negation and dagger" $
-          let e :: Poles () (->) Int Int
-              e = Poles (const ()) (const ()) (const 42)
-              chu = Chu.pointedObj (Chu.polesAsChu e)
-              chuNeg = Chu.negateChu chu
-              d = Dagger (const 42) (const 42) :: Dagger (->) Int Int
-           in Chu.chuPair chu (init e, emit e) 0 == Chu.chuPair chuNeg (emit e, init e) 0
-                && (let Dagger f g = dagger d in f 0 == 42 && g 0 == 42),
         -- Object-indexed Chu category (OChu) constrained combinators
         runCheck "OChu left unitor round-trips on ChuTwo" $
           let u :: Chu.OChu Bool (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo) Chu.ChuTwo
