@@ -5,13 +5,13 @@
 
 module Main where
 
-import Circuit.Axioma.Test (approx, check)
+import Circuit.Axioma.Test (approx, runCheck)
 import Circuit.Bimonoid (Copy (..), CopyDiscard, Dagger (..), Discard (..), Merge (..), MergeZero, Zero (..), dagger)
 import Circuit.Category (Category (..), K (..), id, (.), (.>))
+import Circuit.Channel (Poles (..), unclose)
 import Circuit.Chu (ChuObject (..))
 import Circuit.Chu qualified as Chu
-import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Lolli (..), WhyNotIntro (..), affineDistL, affineDistR, mix)
-import Circuit.Channel (Poles (..), unclose)
+import Circuit.Linear (BangCopy (..), BangWeaken (..), Bot, Exponential (..), Hom (..), WhyNotIntro (..), affineDistL, affineDistR, mix)
 import Circuit.Net (SMC)
 import Circuit.Net qualified as Net
 import Circuit.Poly (Dir, Eval (..), Mono, lens)
@@ -950,7 +950,7 @@ checkChuUnitlForward _ _ name =
       u' = Chu.unitlOChu'
       idA = id :: Chu.OChu r a a
       idIA = id :: Chu.OChu r (Chu.ChuOTensor r (Chu.ChuOUnit r) a) (Chu.ChuOTensor r (Chu.ChuOUnit r) a)
-   in check name $
+   in runCheck name $
         eqChuMorphismForward pos (ochuToChuMorphism (u . u')) (ochuToChuMorphism idA)
           && eqChuMorphismForward psI (ochuToChuMorphism (u' . u)) (ochuToChuMorphism idIA)
 
@@ -971,7 +971,7 @@ checkChuUnitrForward _ _ name =
       u' = Chu.unitrOChu'
       idA = id :: Chu.OChu r a a
       idAI = id :: Chu.OChu r (Chu.ChuOTensor r a (Chu.ChuOUnit r)) (Chu.ChuOTensor r a (Chu.ChuOUnit r))
-   in check name $
+   in runCheck name $
         eqChuMorphismForward pos (ochuToChuMorphism (u . u')) (ochuToChuMorphism idA)
           && eqChuMorphismForward psI (ochuToChuMorphism (u' . u)) (ochuToChuMorphism idAI)
 
@@ -1000,7 +1000,7 @@ checkChuAssocInversesForward _ _ name =
             (Chu.ChuOTensor r a (Chu.ChuOTensor r a a))
       idL = id :: Chu.OChu r (Chu.ChuOTensor r (Chu.ChuOTensor r a a) a) (Chu.ChuOTensor r (Chu.ChuOTensor r a a) a)
       idR = id :: Chu.OChu r (Chu.ChuOTensor r a (Chu.ChuOTensor r a a)) (Chu.ChuOTensor r a (Chu.ChuOTensor r a a))
-   in check name $
+   in runCheck name $
         eqChuMorphismForward pos3L (ochuToChuMorphism isoL) (ochuToChuMorphism idL)
           && eqChuMorphismForward pos3R (ochuToChuMorphism isoR) (ochuToChuMorphism idR)
 
@@ -1053,7 +1053,7 @@ checkChuPentagonForward _ _ name =
             (Chu.ChuOTensor r a (Chu.ChuOTensor r (Chu.ChuOTensor r a a) a))
             (Chu.ChuOTensor r a (Chu.ChuOTensor r a (Chu.ChuOTensor r a a)))
       rhs = bot3 . bot2 . bot1
-   in check name $ eqChuMorphismForward pos4 (ochuToChuMorphism lhs) (ochuToChuMorphism rhs)
+   in runCheck name $ eqChuMorphismForward pos4 (ochuToChuMorphism lhs) (ochuToChuMorphism rhs)
 
 main :: IO ()
 main = do
@@ -1061,19 +1061,19 @@ main = do
     sequence
       [ -- copy/discard comonoid laws
         -- Chu construction
-        check "Chu is a base arrow: id and composition typecheck" $
+        runCheck "Chu is a base arrow: id and composition typecheck" $
           let cid :: Chu.Chu (,) Bool (->) (Chu.ChuObj (,) Bool (->) Int Int) (Chu.ChuObj (,) Bool (->) Int Int)
               cid = Chu.Chu (Chu.idChu :: Chu.ChuMorphism (,) Bool (->) Int Int Int Int)
               ccompose = cid . cid
            in case ccompose of
                 Chu.Chu (Chu.ChuMorphism f g) -> f 0 == 0 && g 0 == 0,
-        check "Chu negation is involutive" $
+        runCheck "Chu negation is involutive" $
           let e :: (Int, Int) -> Bool
               e (x, y) = x == y
               obj = Chu.ChuObj e
               obj'' = Chu.negateChu (Chu.negateChu obj)
            in all (\p -> Chu.chuPair obj p == Chu.chuPair obj'' p) [(x, y) | x <- [0 .. 2 :: Int], y <- [0 .. 2 :: Int]],
-        check "Chu adjoint law holds for lawful prefix pair" $
+        runCheck "Chu adjoint law holds for lawful prefix pair" $
           let domainAgents = [1, 2] :: [Int]
               codomainAgents = map prefixName domainAgents
               posts =
@@ -1085,13 +1085,13 @@ main = do
               fwd p = p {chuTo = prefixTo (chuTo p)}
               bwd = unprefixSub
            in all (\p -> all (Chu.chuLaw chuObjPostInt chuObjPostInt (Chu.ChuMorphism fwd bwd) p) subs) posts,
-        check "Chu adjoint law fails for unlawful backward map" $
+        runCheck "Chu adjoint law fails for unlawful backward map" $
           let posts = [mkChuPost 0 [1] 0 :: ChuPost]
               subs = [prefixName 1]
               fwd p = p {chuTo = prefixTo (chuTo p)}
               bwd = id
            in not (all (\p -> all (Chu.chuLaw chuObjPostInt chuObjPostInt (Chu.ChuMorphism fwd bwd) p) subs) posts),
-        check "Chu tensor and par have different shapes over Bool" $
+        runCheck "Chu tensor and par have different shapes over Bool" $
           let pos = chuTwoPos
               pos2 = [(x, y) | x <- pos, y <- pos]
               tensNegs = Chu.chuTensorNegs @Bool (Proxy @Chu.ChuTwo) (Proxy @Chu.ChuTwo)
@@ -1099,82 +1099,82 @@ main = do
            in length tensNegs == 2
                 && length parPoss == 2
                 && (length pos2, length tensNegs) /= (length parPoss, length pos2),
-        check "Chu Bool self-dual object is separated and extensional" $
+        runCheck "Chu Bool self-dual object is separated and extensional" $
           Chu.chuSeparated @Bool (Proxy @Chu.ChuTwo) && Chu.chuExtensional @Bool (Proxy @Chu.ChuTwo),
-        check "Chu tensor preserves identity" $
+        runCheck "Chu tensor preserves identity" $
           let idC = Chu.idChu :: Chu.ChuMorphism (,) Bool (->) Bool Bool Bool Bool
               tId = Chu.tensorChu idC idC
            in eqTensorMorphism tId Chu.idChu,
-        check "Chu tensor preserves composition" $
+        runCheck "Chu tensor preserves composition" $
           let idC = Chu.idChu :: Chu.ChuMorphism (,) Bool (->) Bool Bool Bool Bool
               lhs = Chu.tensorChu (Chu.composeChu chuNot chuNot) idC
               rhs = Chu.composeChu (Chu.tensorChu chuNot idC) (Chu.tensorChu chuNot idC)
            in eqTensorMorphism lhs rhs,
-        check "Chu tensor morphism satisfies adjoint law" $
+        runCheck "Chu tensor morphism satisfies adjoint law" $
           let tObj = Chu.tensorChuObj chuTwo chuTwo
               tMor = Chu.tensorChu chuNot idC
               idC = Chu.idChu :: Chu.ChuMorphism (,) Bool (->) Bool Bool Bool Bool
               pos2 = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
            in all (\p -> all (\n -> Chu.chuLaw tObj tObj tMor p n) chuTwoTensorNegs) pos2,
-        check "Chu par preserves identity" $
+        runCheck "Chu par preserves identity" $
           let idC = Chu.idChu :: Chu.ChuMorphism (,) Bool (->) Bool Bool Bool Bool
               pId = Chu.parChu idC idC
            in eqParMorphism pId Chu.idChu,
-        check "Chu par preserves composition" $
+        runCheck "Chu par preserves composition" $
           let idC = Chu.idChu :: Chu.ChuMorphism (,) Bool (->) Bool Bool Bool Bool
               lhs = Chu.parChu (Chu.composeChu chuNot chuNot) idC
               rhs = Chu.composeChu (Chu.parChu chuNot idC) (Chu.parChu chuNot idC)
            in eqParMorphism lhs rhs,
-        check "Chu left unitor satisfies adjoint law" $
+        runCheck "Chu left unitor satisfies adjoint law" $
           let iObj = Chu.tensorChuObj chuUnitObjBool chuTwo
               mor = Chu.leftUnitorChu chuTwo
               pos2 = [((), x) | x <- chuTwoPos]
            in all (\p -> all (\b -> Chu.chuLaw iObj chuTwo mor p b) chuTwoPos) pos2,
-        check "Chu left unitor is inverse on A" $
+        runCheck "Chu left unitor is inverse on A" $
           let iso = Chu.composeChu (Chu.leftUnitorChu chuTwo) (Chu.leftUnitorChuInv chuTwo)
            in eqChuMorphismAA iso Chu.idChu,
-        check "Chu left unitor inverse is inverse on I ⊗ A" $
+        runCheck "Chu left unitor inverse is inverse on I ⊗ A" $
           let iso = Chu.composeChu (Chu.leftUnitorChuInv chuTwo) (Chu.leftUnitorChu chuTwo)
            in eqChuMorphismIIA iso Chu.idChu,
-        check "Chu right unitor satisfies adjoint law" $
+        runCheck "Chu right unitor satisfies adjoint law" $
           let iObj = Chu.tensorChuObj chuTwo chuUnitObjBool
               mor = Chu.rightUnitorChu chuTwo
               pos2 = [(x, ()) | x <- chuTwoPos]
            in all (\p -> all (\b -> Chu.chuLaw iObj chuTwo mor p b) chuTwoPos) pos2,
-        check "Chu right unitor is inverse on A" $
+        runCheck "Chu right unitor is inverse on A" $
           let iso = Chu.composeChu (Chu.rightUnitorChu chuTwo) (Chu.rightUnitorChuInv chuTwo)
            in eqChuMorphismAA iso Chu.idChu,
-        check "Chu right unitor inverse is inverse on A ⊗ I" $
+        runCheck "Chu right unitor inverse is inverse on A ⊗ I" $
           let iso = Chu.composeChu (Chu.rightUnitorChuInv chuTwo) (Chu.rightUnitorChu chuTwo)
            in eqChuMorphismAII iso Chu.idChu,
-        check "Chu implication object differs from compact A⊥ ⊗ B" $
+        runCheck "Chu implication object differs from compact A⊥ ⊗ B" $
           let lollPoss = Chu.chuParPoss @Bool (Proxy @(Chu.ChuONeg Bool Chu.ChuTwo)) (Proxy @Chu.ChuTwo)
               compactNegs = Chu.chuTensorNegs @Bool (Proxy @(Chu.ChuONeg Bool Chu.ChuTwo)) (Proxy @Chu.ChuTwo)
               compactPos2 = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
            in length lollPoss == 2
                 && length compactNegs == 2
                 && (length compactPos2, length compactNegs) /= (length lollPoss, length compactPos2),
-        check "Chu chuTwo has no copy morphism to chuTwo ⊗ chuTwo" $
+        runCheck "Chu chuTwo has no copy morphism to chuTwo ⊗ chuTwo" $
           not hasCopyChuTwo,
-        check "Chu chuTwo has no discard morphism to I" $
+        runCheck "Chu chuTwo has no discard morphism to I" $
           not hasDiscardChuTwo,
-        check "Chu additive conjunction has distinct shape" $
+        runCheck "Chu additive conjunction has distinct shape" $
           let pos2 = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
            in length pos2 == 4
                 && length chuTwoEither == 4
                 && (length pos2, length chuTwoEither) /= (length pos2, length chuTwoTensorNegs)
                 && (length pos2, length chuTwoEither) /= (length chuTwoLollPoss, length pos2),
-        check "Chu additive disjunction has distinct shape" $
+        runCheck "Chu additive disjunction has distinct shape" $
           let pos2 = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
               neg2 = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
            in length chuTwoEither == 4
                 && length neg2 == 4
                 && (length chuTwoEither, length neg2) /= (length pos2, length chuTwoTensorNegs)
                 && (length chuTwoEither, length neg2) /= (length chuTwoLollPoss, length pos2),
-        check "Chu top and zero have expected shapes" $
+        runCheck "Chu top and zero have expected shapes" $
           let emptyV = [] :: [Void]
            in length [()] == 1 && null emptyV && null emptyV,
-        check "Chu additive tags have expected shapes" $
+        runCheck "Chu additive tags have expected shapes" $
           let withPos = Chu.chuPosAll @Bool @(Chu.ChuOWith Bool Chu.ChuTwo Chu.ChuTwo)
               withNeg = Chu.chuNegAll @Bool @(Chu.ChuOWith Bool Chu.ChuTwo Chu.ChuTwo)
               plusPos = Chu.chuPosAll @Bool @(Chu.ChuOPlus Bool Chu.ChuTwo Chu.ChuTwo)
@@ -1191,49 +1191,49 @@ main = do
                 && length topNeg == 0
                 && length zeroPos == 0
                 && length zeroNeg == 1,
-        check "Chu additive & and ⊕ on ChuTwo are separated and extensional" $
+        runCheck "Chu additive & and ⊕ on ChuTwo are separated and extensional" $
           Chu.chuSeparated @Bool (Proxy @(Chu.ChuOWith Bool Chu.ChuTwo Chu.ChuTwo))
             && Chu.chuExtensional @Bool (Proxy @(Chu.ChuOWith Bool Chu.ChuTwo Chu.ChuTwo))
             && Chu.chuSeparated @Bool (Proxy @(Chu.ChuOPlus Bool Chu.ChuTwo Chu.ChuTwo))
             && Chu.chuExtensional @Bool (Proxy @(Chu.ChuOPlus Bool Chu.ChuTwo Chu.ChuTwo)),
-        check "Chu additive ⊤ and 0 are separated and extensional" $
+        runCheck "Chu additive ⊤ and 0 are separated and extensional" $
           Chu.chuSeparated @Bool (Proxy @(Chu.ChuOTop Bool))
             && Chu.chuExtensional @Bool (Proxy @(Chu.ChuOTop Bool))
             && Chu.chuSeparated @Bool (Proxy @(Chu.ChuOZero Bool))
             && Chu.chuExtensional @Bool (Proxy @(Chu.ChuOZero Bool)),
-        check "Chu additive A & 0 is not extensional (empty-carrier blocker)" $
+        runCheck "Chu additive A & 0 is not extensional (empty-carrier blocker)" $
           not (Chu.chuExtensional @Bool (Proxy @(Chu.ChuOWith Bool Chu.ChuTwo (Chu.ChuOZero Bool)))),
-        check "Chu additive ⊤ ⊕ ⊤ is not separated (empty-carrier blocker)" $
+        runCheck "Chu additive ⊤ ⊕ ⊤ is not separated (empty-carrier blocker)" $
           not (Chu.chuSeparated @Bool (Proxy @(Chu.ChuOPlus Bool (Chu.ChuOTop Bool) (Chu.ChuOTop Bool)))),
-        check "Chu additive ChuTwo & ChuTwo is an OChu object" $
+        runCheck "Chu additive ChuTwo & ChuTwo is an OChu object" $
           let _ = id :: Chu.OChu Bool (Chu.ChuOWith Bool Chu.ChuTwo Chu.ChuTwo) (Chu.ChuOWith Bool Chu.ChuTwo Chu.ChuTwo)
            in True,
-        check "Chu additive ChuTwo ⊕ ChuTwo is an OChu object" $
+        runCheck "Chu additive ChuTwo ⊕ ChuTwo is an OChu object" $
           let _ = id :: Chu.OChu Bool (Chu.ChuOPlus Bool Chu.ChuTwo Chu.ChuTwo) (Chu.ChuOPlus Bool Chu.ChuTwo Chu.ChuTwo)
            in True,
-        check "Chu projection A & B → A is a Chu morphism" $
+        runCheck "Chu projection A & B → A is a Chu morphism" $
           let src = Chu.withChuObj chuTwo chuTwo
               tgt = chuTwo
            in chuMorphismLaw src tgt Chu.proj1Chu chuTwoPos2 chuTwoPos,
-        check "Chu projection A & B → B is a Chu morphism" $
+        runCheck "Chu projection A & B → B is a Chu morphism" $
           let src = Chu.withChuObj chuTwo chuTwo
               tgt = chuTwo
            in chuMorphismLaw src tgt Chu.proj2Chu chuTwoPos2 chuTwoPos,
-        check "Chu injection A → A ⊕ B is a Chu morphism" $
+        runCheck "Chu injection A → A ⊕ B is a Chu morphism" $
           let src = chuTwo
               tgt = Chu.oplusChuObj chuTwo chuTwo
               neg = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
            in chuMorphismLaw src tgt Chu.inj1Chu chuTwoPos neg,
-        check "Chu injection B → A ⊕ B is a Chu morphism" $
+        runCheck "Chu injection B → A ⊕ B is a Chu morphism" $
           let src = chuTwo
               tgt = Chu.oplusChuObj chuTwo chuTwo
               neg = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
            in chuMorphismLaw src tgt Chu.inj2Chu chuTwoPos neg,
-        check "Chu A → ⊤ is a Chu morphism" $
+        runCheck "Chu A → ⊤ is a Chu morphism" $
           chuMorphismLaw chuTwo Chu.topChuObj Chu.unitTopChu chuTwoPos [],
-        check "Chu 0 → A is a Chu morphism" $
+        runCheck "Chu 0 → A is a Chu morphism" $
           chuMorphismLaw Chu.zeroChuObj chuTwo Chu.unitZeroChu [] chuTwoPos,
-        check "Chu pair(f,g) composed with projections recovers f and g" $
+        runCheck "Chu pair(f,g) composed with projections recovers f and g" $
           let withObj = Chu.withChuObj chuTwo chuTwo
               pairFG = Chu.pairChu chuNot Chu.idChu
               lhs1 = Chu.composeChu Chu.proj1Chu pairFG
@@ -1241,7 +1241,7 @@ main = do
            in chuMorphismLaw chuTwo withObj pairFG chuTwoPos (map Left chuTwoPos ++ map Right chuTwoPos)
                 && eqChuMorphism chuTwoPos chuTwoPos lhs1 chuNot
                 && eqChuMorphism chuTwoPos chuTwoPos lhs2 Chu.idChu,
-        check "Chu copair(f,g) composed with injections recovers f and g" $
+        runCheck "Chu copair(f,g) composed with injections recovers f and g" $
           let plusObj = Chu.oplusChuObj chuTwo chuTwo
               copairFG = Chu.copairChu chuNot Chu.idChu
               lhs1 = Chu.composeChu copairFG Chu.inj1Chu
@@ -1249,61 +1249,61 @@ main = do
            in chuMorphismLaw plusObj chuTwo copairFG chuTwoEither chuTwoPos
                 && eqChuMorphism chuTwoPos chuTwoPos lhs1 chuNot
                 && eqChuMorphism chuTwoPos chuTwoPos lhs2 Chu.idChu,
-        check "Chu A & ⊤ is isomorphic to A" $
+        runCheck "Chu A & ⊤ is isomorphic to A" $
           let topRNegs = map Left chuTwoPos
               topRPos = [(x, ()) | x <- chuTwoPos]
               iso = Chu.composeChu Chu.withTopRInvChu Chu.withTopRChu
               iso' = Chu.composeChu Chu.withTopRChu Chu.withTopRInvChu
            in eqChuMorphism chuTwoPos chuTwoPos iso Chu.idChu
                 && eqChuMorphism topRPos topRNegs iso' (Chu.idChu :: Chu.ChuMorphism (,) Bool (->) (Bool, ()) (Either Bool Void) (Bool, ()) (Either Bool Void)),
-        check "Chu ⊤ & A is isomorphic to A" $
+        runCheck "Chu ⊤ & A is isomorphic to A" $
           let topLNegs = map Right chuTwoPos
               topLPos = [((), x) | x <- chuTwoPos]
               iso = Chu.composeChu Chu.withTopLInvChu Chu.withTopLChu
               iso' = Chu.composeChu Chu.withTopLChu Chu.withTopLInvChu
            in eqChuMorphism chuTwoPos chuTwoPos iso Chu.idChu
                 && eqChuMorphism topLPos topLNegs iso' (Chu.idChu :: Chu.ChuMorphism (,) Bool (->) ((), Bool) (Either Void Bool) ((), Bool) (Either Void Bool)),
-        check "Chu 0 ⊕ A is isomorphic to A" $
+        runCheck "Chu 0 ⊕ A is isomorphic to A" $
           let plusLNegs = [((), x) | x <- chuTwoPos]
               plusLPos = map Right chuTwoPos
               iso = Chu.composeChu Chu.zeroPlusLInvChu Chu.zeroPlusLChu
               iso' = Chu.composeChu Chu.zeroPlusLChu Chu.zeroPlusLInvChu
            in eqChuMorphism chuTwoPos chuTwoPos iso Chu.idChu
                 && eqChuMorphism plusLPos plusLNegs iso' (Chu.idChu :: Chu.ChuMorphism (,) Bool (->) (Either Void Bool) ((), Bool) (Either Void Bool) ((), Bool)),
-        check "Chu A ⊕ 0 is isomorphic to A" $
+        runCheck "Chu A ⊕ 0 is isomorphic to A" $
           let plusRNegs = [(x, ()) | x <- chuTwoPos]
               plusRPos = map Left chuTwoPos
               iso = Chu.composeChu Chu.zeroPlusRInvChu Chu.zeroPlusRChu
               iso' = Chu.composeChu Chu.zeroPlusRChu Chu.zeroPlusRInvChu
            in eqChuMorphism chuTwoPos chuTwoPos iso Chu.idChu
                 && eqChuMorphism plusRPos plusRNegs iso' (Chu.idChu :: Chu.ChuMorphism (,) Bool (->) (Either Bool Void) (Bool, ()) (Either Bool Void) (Bool, ())),
-        check "Chu evaluation satisfies adjoint law" $
+        runCheck "Chu evaluation satisfies adjoint law" $
           let src = Chu.tensorChuObj chuTwo (Chu.lolliChuObj chuTwo chuTwo)
               mor = Chu.evalChu chuTwo chuTwo
               poss = [(a, m) | a <- chuTwoPos, m <- chuTwoLollPoss]
            in all (\p -> all (\d -> Chu.chuLaw src chuTwo mor p d) chuTwoPos) poss,
-        check "Chu delivery matrix commutes with prefix morphism (Bool)" $
+        runCheck "Chu delivery matrix commutes with prefix morphism (Bool)" $
           let domainAgents = [1, 2] :: [Int]
               codomainAgents = map prefixName domainAgents
               posts = [mkChuPost 0 [1] 0, mkChuPost 0 [1, 2] 0, mkChuPost 0 [2] 0, mkChuPost 0 [] 0]
               domainMat = Chu.deliveryMatrix domainAgents (map chuTo posts) :: [[Bool]]
               codomainMat = Chu.deliveryMatrix codomainAgents (map (prefixTo . chuTo) posts) :: [[Bool]]
            in domainMat == codomainMat,
-        check "Chu delivery matrix commutes with prefix morphism (Double)" $
+        runCheck "Chu delivery matrix commutes with prefix morphism (Double)" $
           let domainAgents = [1, 2] :: [Int]
               codomainAgents = map prefixName domainAgents
               posts = [mkChuPost 0 [1, 2] 0, mkChuPost 0 [] 0]
               domainMat = Chu.deliveryMatrix domainAgents (map chuTo posts) :: [[Double]]
               codomainMat = Chu.deliveryMatrix codomainAgents (map (prefixTo . chuTo) posts) :: [[Double]]
            in domainMat == codomainMat,
-        check "Chu prefix without backward rename breaks matrix equality" $
+        runCheck "Chu prefix without backward rename breaks matrix equality" $
           let domainAgents = [1, 2] :: [Int]
               posts = [mkChuPost 0 [1] 0]
               domainMat = Chu.deliveryMatrix domainAgents (map chuTo posts) :: [[Bool]]
               forwardOnlyMat = Chu.deliveryMatrix domainAgents (map (prefixTo . chuTo) posts) :: [[Bool]]
            in domainMat /= forwardOnlyMat,
         -- Coherence: Trace/Dagger and Chu negation on embedded Poles
-        check "copycat witness is fixed by Chu negation and dagger" $
+        runCheck "copycat witness is fixed by Chu negation and dagger" $
           let e :: Poles () (->) () ()
               e = unclose id
               chu = Chu.pointedObj (Chu.polesAsChu e)
@@ -1311,7 +1311,7 @@ main = do
               d = Dagger id id :: Dagger (->) () ()
            in Chu.chuPair chu (init e, emit e) () == Chu.chuPair chuNeg (emit e, init e) ()
                 && (let Dagger f g = dagger d in f () == () && g () == ()),
-        check "constant self-map witness is fixed by Chu negation and dagger" $
+        runCheck "constant self-map witness is fixed by Chu negation and dagger" $
           let e :: Poles () (->) Int Int
               e = Poles (const ()) (const ()) (const 42)
               chu = Chu.pointedObj (Chu.polesAsChu e)
@@ -1320,13 +1320,13 @@ main = do
            in Chu.chuPair chu (init e, emit e) 0 == Chu.chuPair chuNeg (emit e, init e) 0
                 && (let Dagger f g = dagger d in f 0 == 42 && g 0 == 42),
         -- Object-indexed Chu category (OChu) constrained combinators
-        check "OChu left unitor round-trips on ChuTwo" $
+        runCheck "OChu left unitor round-trips on ChuTwo" $
           let u :: Chu.OChu Bool (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo) Chu.ChuTwo
               u = Chu.unitlOChu
               u' :: Chu.OChu Bool Chu.ChuTwo (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo)
               u' = Chu.unitlOChu'
            in eqChuMorphismAA (ochuToChuMorphism (u . u')) Chu.idChu,
-        check "OChu left unitor inverse round-trips on I ⊗ ChuTwo" $
+        runCheck "OChu left unitor inverse round-trips on I ⊗ ChuTwo" $
           let t :: Chu.OChu Bool (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo) (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo)
               t = id
               u :: Chu.OChu Bool (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo) Chu.ChuTwo
@@ -1334,13 +1334,13 @@ main = do
               u' :: Chu.OChu Bool Chu.ChuTwo (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) Chu.ChuTwo)
               u' = Chu.unitlOChu'
            in eqChuMorphismIIA (ochuToChuMorphism (u' . u)) (ochuToChuMorphism t),
-        check "OChu right unitor round-trips on ChuTwo" $
+        runCheck "OChu right unitor round-trips on ChuTwo" $
           let u :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOUnit Bool)) Chu.ChuTwo
               u = Chu.unitrOChu
               u' :: Chu.OChu Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOUnit Bool))
               u' = Chu.unitrOChu'
            in eqChuMorphismAA (ochuToChuMorphism (u . u')) Chu.idChu,
-        check "OChu right unitor inverse round-trips on ChuTwo ⊗ I" $
+        runCheck "OChu right unitor inverse round-trips on ChuTwo ⊗ I" $
           let t :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOUnit Bool)) (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOUnit Bool))
               t = id
               u :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOUnit Bool)) Chu.ChuTwo
@@ -1348,36 +1348,36 @@ main = do
               u' :: Chu.OChu Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOUnit Bool))
               u' = Chu.unitrOChu'
            in eqChuMorphismAII (ochuToChuMorphism (u' . u)) (ochuToChuMorphism t),
-        check "OChu par preserves identity on ChuTwo ⊗ ChuTwo" $
+        runCheck "OChu par preserves identity on ChuTwo ⊗ ChuTwo" $
           let idChuTwo = id :: Chu.OChu Bool Chu.ChuTwo Chu.ChuTwo
               idT = id :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo) (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo)
               p = Chu.parOChu idChuTwo idChuTwo :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo) (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo)
            in eqTensorMorphism (ochuToChuMorphism p) (ochuToChuMorphism idT),
-        check "OChu swap is involutive on ChuTwo ⊗ ChuTwo" $
+        runCheck "OChu swap is involutive on ChuTwo ⊗ ChuTwo" $
           let s :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo) (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo)
               s = Chu.swapOChu
               idT = id :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo) (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo)
            in eqTensorMorphism (ochuToChuMorphism (s . s)) (ochuToChuMorphism idT),
         -- SepChu: double negation, associator, pentagon
-        check "SepChu ChuTwo is separated and extensional" $
+        runCheck "SepChu ChuTwo is separated and extensional" $
           Chu.chuSeparated @Bool (Proxy @Chu.ChuTwo)
             && Chu.chuExtensional @Bool (Proxy @Chu.ChuTwo),
-        check "SepChu double negation is iso on ChuTwo" $
+        runCheck "SepChu double negation is iso on ChuTwo" $
           let eta = Chu.dnUnitChu @Bool @Chu.ChuTwo
               eps = Chu.dnCounitChu @Bool @Chu.ChuTwo
            in eqChuMorphismAA (ochuToChuMorphism (eps . eta)) Chu.idChu
                 && eqChuMorphismAA (ochuToChuMorphism (eta . eps)) Chu.idChu,
-        check "SepChu associator satisfies adjoint law on ChuTwo" $
+        runCheck "SepChu associator satisfies adjoint law on ChuTwo" $
           all
             (\p -> all (\n -> Chu.chuLaw chuTwoObjLeftAssoc chuTwoObjRightAssoc Chu.assocChu p n) chuTwoNeg3R)
             chuTwoPos3L,
-        check "SepChu associator is inverse on (ChuTwo ⊗ ChuTwo) ⊗ ChuTwo" $
+        runCheck "SepChu associator is inverse on (ChuTwo ⊗ ChuTwo) ⊗ ChuTwo" $
           let iso = Chu.composeChu Chu.assocChuInv Chu.assocChu
            in eqEndo3L iso Chu.idChu,
-        check "SepChu associator inverse is inverse on ChuTwo ⊗ (ChuTwo ⊗ ChuTwo)" $
+        runCheck "SepChu associator inverse is inverse on ChuTwo ⊗ (ChuTwo ⊗ ChuTwo)" $
           let iso = Chu.composeChu Chu.assocChu Chu.assocChuInv
            in eqEndo3R iso Chu.idChu,
-        check "SepChu Channel assoc agrees with assocChu on ChuTwo" $
+        runCheck "SepChu Channel assoc agrees with assocChu on ChuTwo" $
           let a ::
                 Chu.OChu
                   Bool
@@ -1385,7 +1385,7 @@ main = do
                   (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo))
               a = assoc
            in eqAssocMorphism (ochuToChuMorphism a) Chu.assocChu,
-        check "SepChu outerSwap agrees with assoc . tensor braid id . assoc' on ChuTwo" $
+        runCheck "SepChu outerSwap agrees with assoc . tensor braid id . assoc' on ChuTwo" $
           let sl ::
                 Chu.OChu
                   Bool
@@ -1401,7 +1401,7 @@ main = do
                     (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo))
                     (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOTensor Bool Chu.ChuTwo Chu.ChuTwo))
            in eqEndo3R (ochuToChuMorphism sl) (ochuToChuMorphism derived),
-        check "SepChu associator pentagon commutes on ChuTwo" $
+        runCheck "SepChu associator pentagon commutes on ChuTwo" $
           let top1 ::
                 Chu.OChu
                   Bool
@@ -1474,10 +1474,10 @@ main = do
               bot3 = Chu.parOChu id assoc
            in eqPentagonMorphism (ochuToChuMorphism (top2 . top1)) (ochuToChuMorphism (bot3 . bot2 . bot1)),
         -- ChuThree: self-dual zoo member (total order is self-dual by reversal)
-        check "SepChu ChuThree is separated and extensional" $
+        runCheck "SepChu ChuThree is separated and extensional" $
           Chu.chuSeparated @Bool (Proxy @Chu.ChuThree)
             && Chu.chuExtensional @Bool (Proxy @Chu.ChuThree),
-        check "SepChu ChuThree is self-dual" $
+        runCheck "SepChu ChuThree is self-dual" $
           isSelfDualChu (Proxy @Bool) (Proxy @Chu.ChuThree),
         checkChuUnitlForward (Proxy @Bool) (Proxy @Chu.ChuThree) "OChu left unitor round-trips on ChuThree",
         checkChuUnitrForward (Proxy @Bool) (Proxy @Chu.ChuThree) "OChu right unitor round-trips on ChuThree",
@@ -1486,10 +1486,10 @@ main = do
           (Proxy @Chu.ChuThree)
           "SepChu associator is inverse on ChuThree",
         -- ChuDouble01: genuinely non-self-dual finite Double-semiring zoo member
-        check "SepChu ChuDouble01 is separated and extensional" $
+        runCheck "SepChu ChuDouble01 is separated and extensional" $
           Chu.chuSeparated @Double (Proxy @Chu.ChuDouble01)
             && Chu.chuExtensional @Double (Proxy @Chu.ChuDouble01),
-        check "SepChu ChuDouble01 is not self-dual" $
+        runCheck "SepChu ChuDouble01 is not self-dual" $
           not (isSelfDualChu (Proxy @Double) (Proxy @Chu.ChuDouble01)),
         checkChuAssocInversesForward
           (Proxy @Double)
@@ -1497,40 +1497,40 @@ main = do
           "SepChu associator is inverse on ChuDouble01",
         checkChuPentagonForward (Proxy @Double) (Proxy @Chu.ChuDouble01) "SepChu associator pentagon commutes on ChuDouble01",
         -- ChuDelivery: self-dual delivery-matrix zoo member
-        check "SepChu ChuDelivery is separated and extensional" $
+        runCheck "SepChu ChuDelivery is separated and extensional" $
           Chu.chuSeparated @Bool (Proxy @Chu.ChuDelivery)
             && Chu.chuExtensional @Bool (Proxy @Chu.ChuDelivery),
-        check "SepChu ChuDelivery is self-dual" $
+        runCheck "SepChu ChuDelivery is self-dual" $
           isSelfDualChu (Proxy @Bool) (Proxy @Chu.ChuDelivery),
         checkChuAssocInversesForward
           (Proxy @Bool)
           (Proxy @Chu.ChuDelivery)
           "SepChu associator is inverse on ChuDelivery",
         checkChuPentagonForward (Proxy @Bool) (Proxy @Chu.ChuDelivery) "SepChu associator pentagon commutes on ChuDelivery",
-        -- Lolli: internal hom
-        check "Lolli (->) curry/uncurry are inverse" $
+        -- Hom: internal hom
+        runCheck "Hom (->) curry/uncurry are inverse" $
           let f (x, y) = x + y :: Int
               g x y = x * y :: Int
-           in uncurryL @(,) @(->) (curryL @(,) @(->) f) (3, 4) == f (3, 4)
-                && curryL @(,) @(->) (uncurryL @(,) @(->) g) 3 4 == g 3 4,
-        check "Lolli (->) eval is application" $
+           in uncurryH @(,) @(->) (curryH @(,) @(->) f) (3, 4) == f (3, 4)
+                && curryH @(,) @(->) (uncurryH @(,) @(->) g) 3 4 == g 3 4,
+        runCheck "Hom (->) eval is application" $
           evalLinear @(,) @(->) (3 :: Int, (+ 1)) == 4,
-        check "Lolli (->) eval is uncurry id . braid" $
+        runCheck "Hom (->) eval is uncurry id . braid" $
           let apply (x, f) = evalLinear @(,) @(->) (x, f) :: Int
-              derived = uncurryL @(,) @(->) id . braid
+              derived = uncurryH @(,) @(->) id . braid
            in apply (3, (* 2)) == derived (3, (* 2)),
-        check "Lolli OChu implication shape is (2, 4) not compact (4, 2)" $
+        runCheck "Hom OChu implication shape is (2, 4) not compact (4, 2)" $
           let lollPoss = chuTwoLollPoss
               compactPos = [(x, y) | x <- chuTwoPos, y <- chuTwoPos]
               compactNegs = Chu.chuTensorNegs @Bool (Proxy @(Chu.ChuONeg Bool Chu.ChuTwo)) (Proxy @Chu.ChuTwo)
            in (length lollPoss, length compactPos) == (2, 4)
                 && (length compactPos, length compactNegs) == (4, 2),
-        check "Lolli OChu curry/uncurry are inverse on right unitor" $
+        runCheck "Hom OChu curry/uncurry are inverse on right unitor" $
           let u :: Chu.OChu Bool (Chu.ChuOTensor Bool Chu.ChuTwo (Chu.ChuOUnit Bool)) Chu.ChuTwo
               u = Chu.unitrOChu
               recovered = Chu.uncurryOChu (Chu.curryOChu u)
            in eqChuTwoUnitr (ochuToChuMorphism recovered) (ochuToChuMorphism u),
-        check "Lolli OChu eval agrees with evalChu on ChuTwo" $
+        runCheck "Hom OChu eval agrees with evalChu on ChuTwo" $
           let evL ::
                 Chu.OChu
                   Bool
@@ -1539,14 +1539,14 @@ main = do
               evL = Chu.evalOChu
            in eqChuMorphismLolliEval (ochuToChuMorphism evL) (Chu.evalChu chuTwo chuTwo),
         -- Exponentials
-        check "Exponential (->) !A is A" $
+        runCheck "Exponential (->) !A is A" $
           derelict @(,) @(->) (7 :: Int) == 7
             && copyE @(,) @(->) (7 :: Int) == (7, 7)
             && weaken @(,) @(->) (7 :: Int) == (),
-        check "Exponential (->) ?A is the free list monoid" $
+        runCheck "Exponential (->) ?A is the free list monoid" $
           introduce @(,) @(->) (7 :: Int) == [7]
             && introduce @(,) @(->) (7 :: Int) ++ introduce @(,) @(->) (8 :: Int) == [7, 8],
-        check "Exponential OChu !ChuTwo exists and is separated-extensional" $
+        runCheck "Exponential OChu !ChuTwo exists and is separated-extensional" $
           let bangObj = Chu.bangChuObj chuTwo
               funs = chuTwoFuns
               ext =
@@ -1559,7 +1559,7 @@ main = do
            in chuSeparatedExplicit chuTwoPos funs bangObj
                 && ext
                 && length funs == 4,
-        check "Exponential OChu copy/discard are a comonoid on !ChuTwo" $
+        runCheck "Exponential OChu copy/discard are a comonoid on !ChuTwo" $
           let bangObj = Chu.bangChuObj chuTwo
               tensObj = Chu.tensorChuObj bangObj bangObj
               iLeft = Chu.tensorChuObj Chu.chuUnitObj bangObj
@@ -1580,12 +1580,12 @@ main = do
                 && all (\a -> Chu.chuForward rightCounit a == (a, ())) pos
                 && all (\a -> all (\n -> Chu.chuLaw bangObj iLeft leftCounit a n) leftNegs) pos
                 && all (\a -> all (\n -> Chu.chuLaw bangObj iRight rightCounit a n) rightNegs) pos,
-        check "Exponential OChu derelict !ChuTwo -> ChuTwo is a Chu morphism" $
+        runCheck "Exponential OChu derelict !ChuTwo -> ChuTwo is a Chu morphism" $
           let bangObj = Chu.bangChuObj chuTwo
               mor = Chu.derelictChu chuTwo
            in all (\a -> all (\d -> Chu.chuLaw bangObj chuTwo mor a d) chuTwoPos) chuTwoPos
                 && all (\a -> Chu.chuForward mor a == a) chuTwoPos,
-        check "Exponential OChu derelict is the unique I-point bijection" $
+        runCheck "Exponential OChu derelict is the unique I-point bijection" $
           let bangObj = Chu.bangChuObj chuTwo
               toBang = iHomsChuTwo bangObj chuTwoPos chuTwoFuns
               toTwo = iHomsChuTwo chuTwo chuTwoPos chuTwoPos
@@ -1596,16 +1596,16 @@ main = do
                       any (\n -> eqIToTwo (composeITo (Chu.derelictChu chuTwo) m) n) toTwo
                   )
                   toBang,
-        check "Exponential OChu Hom(I, ?ChuTwo) is the functionals" $
+        runCheck "Exponential OChu Hom(I, ?ChuTwo) is the functionals" $
           let why = Chu.whyNotChuObj chuTwo
            in length (iHomsChuTwo why chuTwoFuns chuTwoPos) == 4,
-        check "Exponential OChu introduce is injective on I-points" $
+        runCheck "Exponential OChu introduce is injective on I-points" $
           let toA = iHomsChuTwo chuTwo chuTwoPos chuTwoPos
               via = fmap (composeITo (Chu.introduceChu chuTwo)) toA
            in case via of
                 [m1, m2] -> not (eqIToWhy m1 m2)
                 _ -> False,
-        check "Exponential OChu pointwise ?-merge is not a tensor morphism" $
+        runCheck "Exponential OChu pointwise ?-merge is not a tensor morphism" $
           let cand d = Chu.ChuTensorNeg (const d) (const d)
               bilinear n =
                 all
@@ -1614,35 +1614,35 @@ main = do
                   )
                   [(f, g) | f <- chuTwoFuns, g <- chuTwoFuns]
            in not (all (\d -> bilinear (cand d)) chuTwoPos),
-        check "Exponential OChu merge ?A ⅋ ?A -> ?A is a Chu morphism" $
+        runCheck "Exponential OChu merge ?A ⅋ ?A -> ?A is a Chu morphism" $
           let parObj = Chu.parChuObj whyNotTwo whyNotTwo
               mor = Chu.mergeWhyNotParChu
            in all
                 (\p -> all (\d -> Chu.chuLaw parObj whyNotTwo mor p d) chuTwoPos)
                 whyNotTwoParPoss,
-        check "Exponential OChu ⅋-unit ⊥ -> ?A is a Chu morphism" $
+        runCheck "Exponential OChu ⅋-unit ⊥ -> ?A is a Chu morphism" $
           let mor = Chu.zeroWhyNotParChu
            in all
                 (\k -> all (\d -> Chu.chuLaw Chu.chuBottomObj whyNotTwo mor k d) chuTwoPos)
                 [True, False],
-        check "Exponential OChu ⅋-monoid left unit on ?ChuTwo" $
+        runCheck "Exponential OChu ⅋-monoid left unit on ?ChuTwo" $
           let via =
                 Chu.composeChu
                   Chu.mergeWhyNotParChu
                   (Chu.parChu Chu.zeroWhyNotParChu Chu.idChu)
            in eqLeftUnitWhy via Chu.leftUnitorParChu,
-        check "Exponential OChu ⅋-monoid right unit on ?ChuTwo" $
+        runCheck "Exponential OChu ⅋-monoid right unit on ?ChuTwo" $
           let via =
                 Chu.composeChu
                   Chu.mergeWhyNotParChu
                   (Chu.parChu Chu.idChu Chu.zeroWhyNotParChu)
            in eqRightUnitWhy via Chu.rightUnitorParChu,
-        check "Exponential OChu ⅋-monoid is commutative on ?ChuTwo" $
+        runCheck "Exponential OChu ⅋-monoid is commutative on ?ChuTwo" $
           let via = Chu.composeChu Chu.mergeWhyNotParChu Chu.swapParChu
            in eqMergeWhy via Chu.mergeWhyNotParChu,
-        check "Exponential OChu ⅋-associator is inverse on ?ChuTwo" $
+        runCheck "Exponential OChu ⅋-associator is inverse on ?ChuTwo" $
           eqAssocWhyL (Chu.composeChu Chu.assocParChuInv Chu.assocParChu),
-        check "Exponential OChu ⅋-monoid is associative on ?ChuTwo" $
+        runCheck "Exponential OChu ⅋-monoid is associative on ?ChuTwo" $
           let lhs =
                 Chu.composeChu
                   Chu.mergeWhyNotParChu
@@ -1655,20 +1655,20 @@ main = do
                   Chu.mergeWhyNotParChu
                   (Chu.parChu Chu.mergeWhyNotParChu Chu.idChu)
            in eqWhy3ToWhy lhs rhs,
-        check "Exponential OChu introduce ChuTwo -> ?ChuTwo is a Chu morphism" $
+        runCheck "Exponential OChu introduce ChuTwo -> ?ChuTwo is a Chu morphism" $
           let why = Chu.whyNotChuObj chuTwo
               mor = Chu.introduceChu chuTwo
            in all (\a -> all (\d -> Chu.chuLaw chuTwo why mor a d) chuTwoPos) chuTwoPos,
-        check "Exponential OChu zero I -> ?ChuTwo is a Chu morphism" $
+        runCheck "Exponential OChu zero I -> ?ChuTwo is a Chu morphism" $
           let why = Chu.whyNotChuObj chuTwo
               mor = Chu.zeroWhyNotChu
            in all (\d -> Chu.chuLaw Chu.chuUnitObj why mor () d) chuTwoPos,
-        check "Exponential OChu digging is the identity on !ChuTwo" $
+        runCheck "Exponential OChu digging is the identity on !ChuTwo" $
           let mor :: Chu.ChuMorphism (,) Bool (->) Bool (Bool -> Bool) Bool (Bool -> Bool)
               mor = Chu.digChu
            in all (\a -> Chu.chuForward mor a == Chu.chuForward Chu.idChu a) chuTwoPos
                 && all (\f -> all (\a -> Chu.chuBackward mor f a == Chu.chuBackward Chu.idChu f a) chuTwoPos) chuTwoFuns,
-        check "Exponential OChu promotion !A tensor !B -> !(A & B) is a Chu morphism" $
+        runCheck "Exponential OChu promotion !A tensor !B -> !(A & B) is a Chu morphism" $
           let bangA = Chu.bangChuObj chuTwo
               bangB = Chu.bangChuObj chuTwo
               src = Chu.tensorChuObj bangA bangB
@@ -1678,11 +1678,11 @@ main = do
            in all (\p -> all (\n -> Chu.chuLaw src tgt Chu.promoteChu p n) negs) pos
                 && all (\p -> Chu.chuForward Chu.promoteChu p == p) pos,
         -- Class wiring: OChu constrained combinators for par, copy/discard/merge/zero
-        check "OChu parP id id agrees with parChu id id on ChuTwo" $
+        runCheck "OChu parP id id agrees with parChu id id on ChuTwo" $
           let idC = Chu.idChu :: Chu.ChuMorphism (,) Bool (->) Bool Bool Bool Bool
               viaClass = Chu.parPOChu (Chu.OChu (Chu.Chu idC)) (Chu.OChu (Chu.Chu idC)) :: Chu.OChu Bool (Chu.ChuOPar Bool Chu.ChuTwo Chu.ChuTwo) (Chu.ChuOPar Bool Chu.ChuTwo Chu.ChuTwo)
            in eqParMorphism (ochuToChuMorphism viaClass) (Chu.parChu idC idC),
-        check "OChu copyE agrees with copyBangChu on !ChuTwo" $
+        runCheck "OChu copyE agrees with copyBangChu on !ChuTwo" $
           let bangObj = Chu.bangChuObj chuTwo
               viaClass :: Chu.OChu Bool (Chu.ChuOBang Bool Chu.ChuTwo) (Chu.ChuOTensor Bool (Chu.ChuOBang Bool Chu.ChuTwo) (Chu.ChuOBang Bool Chu.ChuTwo))
               viaClass = Chu.copyTOChu
@@ -1691,14 +1691,14 @@ main = do
               m2 = Chu.copyBangChu
            in all (\a -> Chu.chuForward m1 a == Chu.chuForward m2 a) chuTwoPos
                 && all (\n -> all (\a -> Chu.chuBackward m1 n a == Chu.chuBackward m2 n a) chuTwoPos) tensNegs,
-        check "OChu weaken agrees with discardBangChu on !ChuTwo" $
+        runCheck "OChu weaken agrees with discardBangChu on !ChuTwo" $
           let viaClass :: Chu.OChu Bool (Chu.ChuOBang Bool Chu.ChuTwo) (Chu.ChuOUnit Bool)
               viaClass = Chu.discardEOChu
               m1 = ochuToChuMorphism viaClass
               m2 = Chu.discardBangChu
            in all (\a -> Chu.chuForward m1 a == Chu.chuForward m2 a) chuTwoPos
                 && all (\k -> all (\a -> Chu.chuBackward m1 k a == Chu.chuBackward m2 k a) chuTwoPos) [True, False],
-        check "OChu copyT agrees with copyBangChu on !ChuTwo" $
+        runCheck "OChu copyT agrees with copyBangChu on !ChuTwo" $
           let bangObj = Chu.bangChuObj chuTwo
               viaClass :: Chu.OChu Bool (Chu.ChuOBang Bool Chu.ChuTwo) (Chu.ChuOTensor Bool (Chu.ChuOBang Bool Chu.ChuTwo) (Chu.ChuOBang Bool Chu.ChuTwo))
               viaClass = Chu.copyTOChu
@@ -1707,14 +1707,14 @@ main = do
               m2 = Chu.copyBangChu
            in all (\a -> Chu.chuForward m1 a == Chu.chuForward m2 a) chuTwoPos
                 && all (\n -> all (\a -> Chu.chuBackward m1 n a == Chu.chuBackward m2 n a) chuTwoPos) tensNegs,
-        check "OChu discardT agrees with discardBangChu on !ChuTwo" $
+        runCheck "OChu discardT agrees with discardBangChu on !ChuTwo" $
           let viaClass :: Chu.OChu Bool (Chu.ChuOBang Bool Chu.ChuTwo) (Chu.ChuOUnit Bool)
               viaClass = Chu.discardTOChu
               m1 = ochuToChuMorphism viaClass
               m2 = Chu.discardBangChu
            in all (\a -> Chu.chuForward m1 a == Chu.chuForward m2 a) chuTwoPos
                 && all (\k -> all (\a -> Chu.chuBackward m1 k a == Chu.chuBackward m2 k a) chuTwoPos) [True, False],
-        check "OChu mergeT agrees with mergeBangChu on !ChuAny" $
+        runCheck "OChu mergeT agrees with mergeBangChu on !ChuAny" $
           let viaClass :: Chu.OChu Bool (Chu.ChuOTensor Bool (Chu.ChuOBang Bool Chu.ChuAny) (Chu.ChuOBang Bool Chu.ChuAny)) (Chu.ChuOBang Bool Chu.ChuAny)
               viaClass = Chu.plusTOChu
               m1 = ochuToChuMorphism viaClass
@@ -1725,25 +1725,25 @@ main = do
                   && all (\x -> eqAnyFun (Chu.ctnBackward n1 x) (Chu.ctnBackward n2 x)) chuAnyPos
            in all (\p -> Chu.chuForward m1 p == Chu.chuForward m2 p) (enumCartesian chuAnyPos chuAnyPos)
                 && all (\k -> eqAnyTensorNeg (Chu.chuBackward m1 k) (Chu.chuBackward m2 k)) chuAnyFuns,
-        check "OChu zeroT agrees with zeroBangChu on !ChuAny" $
+        runCheck "OChu zeroT agrees with zeroBangChu on !ChuAny" $
           let viaClass :: Chu.OChu Bool (Chu.ChuOUnit Bool) (Chu.ChuOBang Bool Chu.ChuAny)
               viaClass = Chu.zeroTOChu
               m1 = ochuToChuMorphism viaClass
               m2 = Chu.zeroBangChu
            in Chu.chuForward m1 () == Chu.chuForward m2 ()
                 && all (\k -> Chu.chuBackward m1 k == Chu.chuBackward m2 k) chuAnyFuns,
-        check "Chu mergeBangChu satisfies adjoint law on !ChuAny" $
+        runCheck "Chu mergeBangChu satisfies adjoint law on !ChuAny" $
           let bangObj = Chu.bangChuObj (Chu.chuObject @Bool @Chu.ChuAny)
               src = Chu.tensorChuObj bangObj bangObj
               tgt = bangObj
               pos = enumCartesian chuAnyPos chuAnyPos
            in all (\p -> all (\k -> Chu.chuLaw src tgt Chu.mergeBangChu p k) chuAnyFuns) pos,
-        check "Chu zeroBangChu satisfies adjoint law on !ChuAny" $
+        runCheck "Chu zeroBangChu satisfies adjoint law on !ChuAny" $
           let bangObj = Chu.bangChuObj (Chu.chuObject @Bool @Chu.ChuAny)
               src = Chu.chuUnitObj
               tgt = bangObj
            in all (\k -> Chu.chuLaw src tgt Chu.zeroBangChu () k) chuAnyFuns,
-        check "OChu WhyNotMonoid ?ChuTwo object shapes are inhabited" $
+        runCheck "OChu WhyNotMonoid ?ChuTwo object shapes are inhabited" $
           let _ = undefined :: Chu.OChu Bool (Chu.ChuOPar Bool (Chu.ChuOWhyNot Bool Chu.ChuTwo) (Chu.ChuOWhyNot Bool Chu.ChuTwo)) (Chu.ChuOWhyNot Bool Chu.ChuTwo)
               _ = Chu.OChu (Chu.Chu Chu.zeroWhyNotParChu) :: Chu.OChu Bool (Chu.ChuONeg Bool (Chu.ChuOUnit Bool)) (Chu.ChuOWhyNot Bool Chu.ChuTwo)
            in True,
@@ -1751,7 +1751,7 @@ main = do
         -- its wiring product.  Without constrained class instances for OChu,
         -- the bimonoid rows are supplied as explicit 'Net.sift' morphisms on
         -- the unit object.
-        check "Net ChuOTensor ChuOUnit bimonoid rows typecheck" $
+        runCheck "Net ChuOTensor ChuOUnit bimonoid rows typecheck" $
           let copyN :: Net.Net (Chu.ChuOTensor Bool) (Chu.OChu Bool) (Chu.ChuOUnit Bool) (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) (Chu.ChuOUnit Bool))
               copyN = Net.widen (Lift Chu.unitlOChu')
               plusN :: Net.Net (Chu.ChuOTensor Bool) (Chu.OChu Bool) (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) (Chu.ChuOUnit Bool)) (Chu.ChuOUnit Bool)
@@ -1762,7 +1762,7 @@ main = do
         -- 'Net.bind' into a traced target category without needing 'Traced'
         -- on the source.  ForwardChu uses a closed carrier family so GHC can
         -- reduce 'ChuOTensor' carriers in polymorphic instance methods.
-        check "Net.bind interprets Chu net into ForwardChu" $
+        runCheck "Net.bind interprets Chu net into ForwardChu" $
           let copyN :: Net.Net (Chu.ChuOTensor Bool) (Chu.OChu Bool) (Chu.ChuOUnit Bool) (Chu.ChuOTensor Bool (Chu.ChuOUnit Bool) (Chu.ChuOUnit Bool))
               copyN = Net.widen (Lift Chu.unitlOChu')
               composedN :: Net.Net (Chu.ChuOTensor Bool) (Chu.OChu Bool) (Chu.ChuOUnit Bool) (Chu.ChuOUnit Bool)
