@@ -42,20 +42,32 @@ library
   hs-source-dirs: src
   exposed-modules:
     Circuit.Chu
+    Circuit.Chu.Client
+    Circuit.Chu.Core
+    Circuit.Chu.Exponential
+    Circuit.Chu.Finite
+    Circuit.Chu.Set
 
   build-depends:
     base >=4.20 && <5,
     circuits >=0.3 && <0.4,
+    numhask >=0.13 && <0.15,
 
 executable circuits-chu-axioma
   import: ghc-options-stanza
   default-language: GHC2024
   main-is: axioma.hs
   hs-source-dirs: app
+  other-modules:
+    Oracle.Additive
+    Oracle.Client
+    Oracle.Core
+    Oracle.Exponential
+    Oracle.Fixture
+    Oracle.Multiplicative
+
   build-depends:
     base >=4.20 && <5,
     circuits >=0.3 && <0.4,
     circuits-chu,
-    circuits-prob >=0.1 && <0.2,
-    circuits-rel >=0.1 && <0.2,
-    these >=1.1 && <1.3,
+    numhask >=0.13 && <0.15,
