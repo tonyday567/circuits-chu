@@ -6,7 +6,7 @@
 module Main where
 
 import Circuit.Axioma.Test (approx, runCheck)
-import Circuit.Bimonoid (Copy (..), CopyDiscard, Discard (..), Merge (..), MergeZero, Zero (..))
+import Circuit.Bimonoid (copy, discard, merge, zero)
 import Circuit.Category (Category (..), K (..), id, (.), (.>))
 import Circuit.Chu (ChuObject (..))
 import Circuit.Chu qualified as Chu
