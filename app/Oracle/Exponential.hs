@@ -4,11 +4,11 @@
 
 module Oracle.Exponential (checks) where
 
-import Circuit.Axioma.Test (runCheck)
 import Circuit.Category (Category (..))
 import Circuit.Chu
 import Data.Maybe (isNothing)
 import Data.Monoid (Any (..))
+import Oracle.Check (runCheck)
 import Oracle.Fixture
 import Prelude hiding (id, (.))
 

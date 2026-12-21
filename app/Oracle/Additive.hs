@@ -3,10 +3,10 @@
 
 module Oracle.Additive (checks) where
 
-import Circuit.Axioma.Test (runCheck)
 import Circuit.Category (Category (..))
 import Circuit.Chu
 import Data.Maybe (isJust, isNothing)
+import Oracle.Check (runCheck)
 import Oracle.Fixture
 import Prelude hiding (id, (.))
 

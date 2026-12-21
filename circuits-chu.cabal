@@ -60,6 +60,7 @@ executable circuits-chu-axioma
   hs-source-dirs: app
   other-modules:
     Oracle.Additive
+    Oracle.Check
     Oracle.Client
     Oracle.Core
     Oracle.Exponential

@@ -3,11 +3,11 @@
 
 module Oracle.Client (checks) where
 
-import Circuit.Axioma.Test (runCheck)
 import Circuit.Category (Category (id))
 import Circuit.Chu
 import Circuit.Chu.Client
 import Data.Maybe (isNothing)
+import Oracle.Check (runCheck)
 import Oracle.Fixture
 import Prelude hiding (id)
 
