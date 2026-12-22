@@ -66,6 +66,7 @@ executable circuits-chu-axioma
     Oracle.Exponential
     Oracle.Fixture
     Oracle.Multiplicative
+    Oracle.Shared
 
   build-depends:
     base >=4.20 && <5,
