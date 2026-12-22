@@ -73,8 +73,7 @@ where
 
 import Circuit.Category (Category (..))
 import Circuit.Chu.Core
-import Circuit.Linear (Bot)
-import Circuit.Tensor (Unit)
+import Circuit.Tensor (Bot, Unit)
 import Data.Void (Void, absurd)
 import Prelude hiding (curry, id, uncurry, (.))
 import Prelude qualified as Pre
